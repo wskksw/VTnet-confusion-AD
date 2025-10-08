@@ -15,21 +15,23 @@
 # Use bash
 export SHELL=/bin/bash
 
-# Move to your code folder
-cd /ubc/cs/home/k/kevinsk/projects/VTNet
+# Move to the submission directory (where you ran sbatch)
+cd "$SLURM_SUBMIT_DIR"
 
 # Load CUDA and activate your conda env
 module load cuda/11.6
 source /ubc/cs/home/k/kevinsk/miniconda3/etc/profile.d/conda.sh
 conda activate vtenv
 
+# Point code to the dataset root on the cluster
+export AD_DATASET_ROOT="/ubc/cs/research/conati/hsriram/VTNet (Alzheimer's - ICMI 2023)/AD Dataset"
+
 # (Optional) clear out any old checkpoints
 # rm -rf ./trained/*
 
-# Train & evaluate
-echo "Starting VTNet training and evaluation"
-python train_and_eval.py \
-  --data-dir /ubc/cs/home/k/kevinsk/projects/VTNet/output \
-  --save-dir /ubc/cs/home/k/kevinsk/projects/VTNet/trained
+# Execute the notebook non-interactively and save executed copy
+echo "Starting VTNet_full notebook execution"
+mkdir -p trained
+jupyter nbconvert --to notebook --execute VTNet_full.ipynb --ExecutePreprocessor.timeout=-1 --output trained/VTNet_full_executed.ipynb
 
 echo "done!"

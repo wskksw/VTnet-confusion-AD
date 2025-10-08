@@ -14,11 +14,13 @@ dependencies:
   - sqlite
   - tk
   - ipykernel
+  - jupyter
+  - nbconvert
   - numpy=1.24.1
   - pandas=2.2.3
   - scipy=1.13.1
   - scikit-learn=1.6.1
-  - matplotlib=3.9.4
+  - matplotlib>=3.9,<3.10
   - pillow=11.1.0
   - pip:
       # Ensure PyTorch/vision install CUDA 11.6 wheels

@@ -10,6 +10,9 @@ import random
 import numpy as np
 import pandas as pd
 
+import os
+import shutil
+
 import torch
 from torch import nn
 
@@ -18,6 +21,8 @@ from sklearn.metrics import roc_auc_score
 from sklearn.metrics import roc_curve
 from sklearn.model_selection import GroupKFold
 from sklearn.model_selection import GroupShuffleSplit
+
+from torchvision import datasets
 
 import matplotlib.pyplot as plt
 from matplotlib.offsetbox import AnchoredOffsetbox
@@ -41,7 +46,7 @@ else:
 torch.backends.cudnn.deterministic = True
 torch.backends.cudnn.benchmark = False
 
-#global variables to be set upon import
+# global variables to be set upon import
 MAX_SEQUENCE_LENGTH = -1
 INPUT_SIZE = -1
 
@@ -60,9 +65,11 @@ def pickle_loader(input_file_path):
     item = item.values[-MAX_SEQUENCE_LENGTH:]
     if len(item) < MAX_SEQUENCE_LENGTH:
         num_zeros_to_pad = (MAX_SEQUENCE_LENGTH)-len(item)
-        item = np.append(np.zeros((num_zeros_to_pad, INPUT_SIZE)), item, axis=0)
+        item = np.append(
+            np.zeros((num_zeros_to_pad, INPUT_SIZE)), item, axis=0)
     file.close()
     return item
+
 
 def pickle_loader2(input_file_path):
     """ Finishes the pre-processing of data items. Different from pickle_loader
@@ -78,15 +85,17 @@ def pickle_loader2(input_file_path):
     item = pickle.load(file)
     item = item.values[-MAX_SEQUENCE_LENGTH:, 0:INPUT_SIZE]
     if INPUT_SIZE == 17:
-        item[item[:,14] == 'KeyPress'] = 3
+        item[item[:, 14] == 'KeyPress'] = 3
 
     if len(item) < MAX_SEQUENCE_LENGTH:
         num_zeros_to_pad = (MAX_SEQUENCE_LENGTH)-len(item)
-        item = np.append(np.zeros((num_zeros_to_pad, INPUT_SIZE)), item, axis=0)
+        item = np.append(
+            np.zeros((num_zeros_to_pad, INPUT_SIZE)), item, axis=0)
     file.close()
     item = abs(item)
     item[item == 1.0] = -1.0
     return item.astype('float64')
+
 
 def pickle_loader3(input_file_path):
     """ Data loader for items not needing any further pre-processing. 
@@ -103,12 +112,13 @@ def pickle_loader3(input_file_path):
     item = np.array(item)
     return item
 
+
 def pickle_loader4(input_file_path):
     """ 
         A loader that loads only the last 5 seconds worth of  fixations. If
         the end of a fixation is within the last 5 seconds, the entire fixation
         is loaded.
-        
+
         Args:
             input_file_name (string): the name of the data item to be loaded
         Returns:
@@ -117,25 +127,26 @@ def pickle_loader4(input_file_path):
     """
     file = open(input_file_path, 'rb')
     item = pickle.load(file)
-    
+
     accumulated_ms = 0
     i = 1
     while accumulated_ms < 5000 and i < (len(item)-1):
-        accumulated_ms += item.iloc[-i,0]
-        i+=1
+        accumulated_ms += item.iloc[-i, 0]
+        i += 1
     item = item.iloc[-(i-1):]
     item = item.values[-MAX_SEQUENCE_LENGTH:]
     if len(item) < MAX_SEQUENCE_LENGTH:
         num_zeros_to_pad = (MAX_SEQUENCE_LENGTH)-len(item)
-        item = np.append(np.zeros((num_zeros_to_pad, INPUT_SIZE)), item, axis=0)
+        item = np.append(
+            np.zeros((num_zeros_to_pad, INPUT_SIZE)), item, axis=0)
     file.close()
     return item
 
 
 def setup_local_train_test_val(confused_path, not_confused_path,
-                               batch_size, loader, 
+                               batch_size, loader,
                                train_items=None, test_items=None, val_items=None,
-                               train_path=None, test_path=None, val_path=None, 
+                               train_path=None, test_path=None, val_path=None,
                                verbose=False):
     """
         Sets up datasets for training, testing, and validation data.
@@ -157,7 +168,7 @@ def setup_local_train_test_val(confused_path, not_confused_path,
             val_path (string): a path where local val data can be
                 stored without effecting other programs
             verbose (bool): if True, function prints the size of each dataset
-    
+
         Raises:
             ValueError: raised if all of train_path, test_path, and val_path are None
 
@@ -176,20 +187,21 @@ def setup_local_train_test_val(confused_path, not_confused_path,
         local_train_not_confused_path = train_path + 'not_confused/'
         train_confused_items = train_items[0]
         train_not_confused_items = train_items[1]
-        
+
         if os.path.exists(local_train_confused_path):
             shutil.rmtree(local_train_confused_path)
         if os.path.exists(local_train_not_confused_path):
             shutil.rmtree(local_train_not_confused_path)
-        
+
         os.makedirs(local_train_confused_path)
         for i in train_confused_items:
             shutil.copy(src=confused_path+i, dst=local_train_confused_path+i)
-        
+
         os.makedirs(local_train_not_confused_path)
         for i in train_not_confused_items:
-            shutil.copy(src=not_confused_path+i, dst=local_train_not_confused_path+i)
-            
+            shutil.copy(src=not_confused_path+i,
+                        dst=local_train_not_confused_path+i)
+
         training_data = datasets.DatasetFolder(train_path,
                                                loader=loader,
                                                extensions='.pkl')
@@ -202,26 +214,27 @@ def setup_local_train_test_val(confused_path, not_confused_path,
                                                    drop_last=False)
         if verbose:
             print("Training data: ", training_data)
-        
+
     if test_path is not None:
         local_test_confused_path = test_path + 'confused/'
         local_test_not_confused_path = test_path + 'not_confused/'
         test_confused_items = test_items[0]
         test_not_confused_items = test_items[1]
-    
+
         if os.path.exists(local_test_confused_path):
             shutil.rmtree(local_test_confused_path)
         if os.path.exists(local_test_not_confused_path):
             shutil.rmtree(local_test_not_confused_path)
-        
+
         os.makedirs(local_test_confused_path)
         for i in test_confused_items:
             shutil.copy(src=confused_path+i, dst=local_test_confused_path+i)
-        
+
         os.makedirs(local_test_not_confused_path)
         for i in test_not_confused_items:
-            shutil.copy(src=not_confused_path+i, dst=local_test_not_confused_path+i)
-            
+            shutil.copy(src=not_confused_path+i,
+                        dst=local_test_not_confused_path+i)
+
         test_data = datasets.DatasetFolder(test_path,
                                            loader=loader,
                                            extensions='.pkl')
@@ -234,26 +247,27 @@ def setup_local_train_test_val(confused_path, not_confused_path,
                                                   drop_last=False)
         if verbose:
             print("Test data: ", test_data)
-            
+
     if val_path is not None:
         local_val_confused_path = val_path + 'confused/'
         local_val_not_confused_path = val_path + 'not_confused/'
         val_confused_items = val_items[0]
         val_not_confused_items = val_items[1]
-    
+
         if os.path.exists(local_val_confused_path):
             shutil.rmtree(local_val_confused_path)
         if os.path.exists(local_val_not_confused_path):
             shutil.rmtree(local_val_not_confused_path)
-        
+
         os.makedirs(local_val_confused_path)
         for i in val_confused_items:
             shutil.copy(src=confused_path+i, dst=local_val_confused_path+i)
-        
+
         os.makedirs(local_val_not_confused_path)
         for i in val_not_confused_items:
-            shutil.copy(src=not_confused_path+i, dst=local_val_not_confused_path+i)
-            
+            shutil.copy(src=not_confused_path+i,
+                        dst=local_val_not_confused_path+i)
+
         val_data = datasets.DatasetFolder(val_path,
                                           loader=loader,
                                           extensions='.pkl')
@@ -266,7 +280,7 @@ def setup_local_train_test_val(confused_path, not_confused_path,
                                                  drop_last=False)
         if verbose:
             print("Validation data: ", val_data)
-        
+
     loaders = []
     if train_path is not None:
         loaders.append(train_loader)
@@ -274,7 +288,7 @@ def setup_local_train_test_val(confused_path, not_confused_path,
         loaders.append(test_loader)
     if val_path is not None:
         loaders.append(val_loader)
-        
+
     return loaders
 
 
@@ -306,7 +320,6 @@ def get_min_max_feature_values(path_confused, path_not_confused, confused_items,
     for i, item in enumerate(not_confused_items):
         all_training_data = np.concatenate((all_training_data,
                                             pickle_loader(path_not_confused+item)))
-
 
     max_feature_values = np.max(all_training_data, axis=0)
     all_training_data[all_training_data <= 0] = 1000
@@ -379,7 +392,6 @@ def get_mean_std_feature_values(path_confused, path_not_confused, confused_items
         all_training_data = np.concatenate((all_training_data,
                                             pickle_loader(path_not_confused+item)))
 
-
     mean_feature_values = np.mean(all_training_data[all_training_data != -1.0],
                                   axis=0)
 
@@ -387,6 +399,7 @@ def get_mean_std_feature_values(path_confused, path_not_confused, confused_items
                                 axis=0)
 
     return mean_feature_values, std_feature_values
+
 
 def standardize_inputs(inputs, mean_feature_values, std_feature_values):
     """ Takes a batch of input and returns the standardized version, such that
@@ -412,7 +425,7 @@ def standardize_inputs(inputs, mean_feature_values, std_feature_values):
     std_reshaped = np.array([std_reshaped]*inputs.shape[0])
 
     # standardize as (x-mean) / standard deviatoin
-    standardized_inputs = (inputs - mean_reshaped)/ std_reshaped
+    standardized_inputs = (inputs - mean_reshaped) / std_reshaped
 
     return standardized_inputs
 
@@ -435,7 +448,7 @@ def check_metrics(model,
             dataset, recall, and specificity
         threshold (float): if given, this threshold is used to calculate the metrics
         return_threshold (boolean): if True, the calculated optimal threshold is returned
-            
+
     Returns:
         (float, float, float, float, float): if return_threshold is False: accruacy, recall,
             specificity, AUC, and NLLLoss. All in [0.0,1.0].
@@ -468,7 +481,8 @@ def check_metrics(model,
                 else:
                     hidden = hidden.to(DEVICE)
                 for j in range(MAX_SEQUENCE_LENGTH):
-                    outputs, hidden = model(inputs[:, j].unsqueeze(1).float(), hidden)
+                    outputs, hidden = model(
+                        inputs[:, j].unsqueeze(1).float(), hidden)
             else:
                 inputs, labels = inputs.to(DEVICE), labels.to(DEVICE)
                 outputs = model(inputs.float())
@@ -495,7 +509,7 @@ def check_metrics(model,
         fpr, tpr, thresholds = roc_curve(y_true, y_0_scores, pos_label=0)
         if threshold is not None:
             print("Calculating metrics with given threshold")
-            y_pred = y_0_scores < threshold # use < so that neg class maintains the 1 label
+            y_pred = y_0_scores < threshold  # use < so that neg class maintains the 1 label
             correct = sum(y_pred == y_true)
             accuracy = correct/len(y_pred)
             recall = recall_score(y_true, y_pred, pos_label=0)
@@ -503,19 +517,19 @@ def check_metrics(model,
         else:
             if return_threshold:
                 recall, specificity, accuracy, \
-                opt_thresh = optimal_threshold_sensitivity_specificity(thresholds[1:],
-                                                                       tpr[1:],
-                                                                       fpr[1:],
-                                                                       y_true,
-                                                                       y_0_scores,
-                                                                       True)
+                    opt_thresh = optimal_threshold_sensitivity_specificity(thresholds[1:],
+                                                                           tpr[1:],
+                                                                           fpr[1:],
+                                                                           y_true,
+                                                                           y_0_scores,
+                                                                           True)
             else:
                 recall, specificity, \
-                accuracy = optimal_threshold_sensitivity_specificity(thresholds[1:],
-                                                                     tpr[1:],
-                                                                     fpr[1:],
-                                                                     y_true,
-                                                                     y_0_scores)
+                    accuracy = optimal_threshold_sensitivity_specificity(thresholds[1:],
+                                                                         tpr[1:],
+                                                                         fpr[1:],
+                                                                         y_true,
+                                                                         y_0_scores)
         if verbose:
             print('Accuracy of the network on the ' + str(total) +
                   ' data items: %f %%' % (correct / total))
@@ -570,8 +584,8 @@ def optimal_threshold_sensitivity_specificity(thresholds,
 
     y_pred = (y_0_scores >= best_threshold) == False
     y_pred = np.array(y_pred, dtype=np.int)
-    #accuracy = sum(y_pred == y_true)/len(y_true)
-    #accuracy = -1    
+    # accuracy = sum(y_pred == y_true)/len(y_true)
+    # accuracy = -1
     sensitivity = recall_score(y_true, y_pred, pos_label=0)
     specificity = recall_score(y_true, y_pred, pos_label=1)
     accuracy = (sensitivity + specificity)/2
@@ -598,7 +612,6 @@ def batch_accuracy(predictions, ground_truth):
     correct_predictions = torch.argmax(predictions, dim=1) == ground_truth
 
     return torch.sum(correct_predictions).item()/len(correct_predictions)
-
 
 
 def get_grouped_splits(confused_items, not_confused_items, k):
@@ -634,14 +647,17 @@ def get_grouped_splits(confused_items, not_confused_items, k):
     gkf = GroupKFold(n_splits=k)
     gkf.get_n_splits(X=items, y=dummy_y, groups=groups)
     for train, test in gkf.split(X=items, y=dummy_y, groups=groups):
-        train_confused_splits.append([items[i] for i in train if dummy_y[i] == 0])
-        test_confused_splits.append([items[i] for i in test if dummy_y[i] == 0])
-        train_not_confused_splits.append([items[i] for i in train if dummy_y[i] == 1])
-        test_not_confused_splits.append([items[i] for i in test if dummy_y[i] == 1])
+        train_confused_splits.append([items[i]
+                                     for i in train if dummy_y[i] == 0])
+        test_confused_splits.append([items[i]
+                                    for i in test if dummy_y[i] == 0])
+        train_not_confused_splits.append(
+            [items[i] for i in train if dummy_y[i] == 1])
+        test_not_confused_splits.append(
+            [items[i] for i in test if dummy_y[i] == 1])
 
     return (train_confused_splits, test_confused_splits,
             train_not_confused_splits, test_not_confused_splits)
-
 
 
 def get_train_val_split(confused_items, not_confused_items, percent_val_set):
@@ -681,7 +697,6 @@ def get_train_val_split(confused_items, not_confused_items, percent_val_set):
     gkf.get_n_splits(X=items, y=dummy_y, groups=groups)
 
     for train, test in gkf.split(X=items, y=dummy_y, groups=groups):
-
 
         train_confused = [items[i] for i in train if dummy_y[i] == 0]
         train_not_confused = [items[i] for i in train if dummy_y[i] == 1]
@@ -750,6 +765,7 @@ def _plot_train_val_acc(training_accs, validation_accs):
     fig.tight_layout()
     plt.show()
 
+
 def _plot_train_val_roc(training_aucs, validation_aucs):
     """ Plots training and validation auc roc score in same figure.
 
@@ -777,6 +793,7 @@ def _plot_train_val_roc(training_aucs, validation_aucs):
     fig.tight_layout()
     plt.show()
 
+
 def _plot_val_sens_specif_auc(validation_aucs,
                               validation_recalls,
                               validation_specifs):
@@ -801,7 +818,6 @@ def _plot_val_sens_specif_auc(validation_aucs,
     ax2 = ax1.twinx()
     ax2.set_ylim([0.0, 1.1])
 
-
     ybox1 = TextArea("Sensitivity ", textprops=dict(color='tab:blue',
                                                     rotation=90, ha='left',
                                                     va='bottom'))
@@ -811,7 +827,8 @@ def _plot_val_sens_specif_auc(validation_aucs,
                                                     rotation=90, ha='left',
                                                     va='bottom'))
 
-    ybox = VPacker(children=[ybox1, ybox2, ybox3], align="bottom", pad=0, sep=5)
+    ybox = VPacker(children=[ybox1, ybox2, ybox3],
+                   align="bottom", pad=0, sep=5)
 
     anchored_ybox = AnchoredOffsetbox(loc=8, child=ybox, pad=0., frameon=False,
                                       bbox_to_anchor=(1.13, 0.25),
@@ -870,6 +887,7 @@ def get_users(file_names):
         if user_number not in users:
             users.append(user_number)
     return users
+
 
 def batch_accuracy(predictions, ground_truth):
     """ Calculate accuracy of predictions over items in a single batch.
