@@ -32,6 +32,8 @@ export AD_DATASET_ROOT="/ubc/cs/research/conati/hsriram/VTNet (Alzheimer's - ICM
 # Execute the notebook non-interactively and save executed copy
 echo "Starting VTNet_full notebook execution"
 mkdir -p trained
-jupyter nbconvert --to notebook --execute VTNet_full.ipynb --ExecutePreprocessor.timeout=-1 --output trained/VTNet_full_executed.ipynb
 
+cd /ubc/cs/home/k/kevinsk/projects/VTNet
+export PYTHONPATH=/ubc/cs/home/k/kevinsk/projects/VTNet:$PYTHONPATH
+jupyter nbconvert --to notebook --execute VTNet_full.ipynb --ExecutePreprocessor.timeout=-1 --output trained/VTNet_full_executed.ipynb
 echo "done!"

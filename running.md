@@ -4,8 +4,12 @@ ssh into submit-ml
 
 Load/activate your conda environment (from your home folder)
 
+```bash
+conda activate vtnet
+```
+
 ### Connect to the submit-ml environment
-First be in the ubc remote environment
+
 ```bash
 ssh submit-ml
 ```
